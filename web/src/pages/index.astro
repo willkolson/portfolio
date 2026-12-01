@@ -1,11 +1,71 @@
 ---
-import Welcome from '../components/Welcome.astro';
 import Layout from '../layouts/Layout.astro';
+import { getSiteSettings } from '../lib/sanity';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const s = await getSiteSettings();
+const name = s.name ?? 'Your name';
+const headline = s.headline ?? 'Add a headline in Sanity → Site settings';
+
+const title = s.seo?.metaTitle ?? (s.name ? `${s.name} | ${s.headline ?? 'Portfolio'}` : 'Portfolio');
+const description = s.seo?.metaDescription ?? s.bio ?? undefined;
+const siteUrl = Astro.site?.href;
+const sameAs = [s.linkedin, s.github].filter(Boolean);
+
+// ProfilePage + Person + WebSite, linked by @id
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}#website`,
+      url: siteUrl,
+      name: s.name ? `${s.name} Portfolio` : 'Portfolio',
+    },
+    {
+      '@type': 'ProfilePage',
+      '@id': `${siteUrl}#profilepage`,
+      url: siteUrl,
+      isPartOf: { '@id': `${siteUrl}#website` },
+      mainEntity: { '@id': `${siteUrl}#person` },
+    },
+    {
+      '@type': 'Person',
+      '@id': `${siteUrl}#person`,
+      name: s.name,
+      jobTitle: s.headline,
+      description: s.bio,
+      url: siteUrl,
+      ...(s.headshot?.url && { image: s.headshot.url }),
+      ...(s.location && { address: { '@type': 'PostalAddress', addressLocality: s.location } }),
+      ...(sameAs.length && { sameAs }),
+    },
+  ],
+};
 ---
 
-<Layout>
-	<Welcome />
+<Layout
+  title={title}
+  description={description}
+  image={s.seo?.ogImage ?? s.headshot?.url}
+  noIndex={s.seo?.noIndex}
+  type="profile"
+  jsonLd={jsonLd}
+>
+  <main>
+    <h1>{name}</h1>
+    <p class="headline">{headline}</p>
+    {s.bio && <p>{s.bio}</p>}
+    <ul class="links">
+      {s.linkedin && <li><a href={s.linkedin} rel="me">LinkedIn</a></li>}
+      {s.github && <li><a href={s.github} rel="me">GitHub</a></li>}
+      {s.email && <li><a href={`mailto:${s.email}`}>Email</a></li>}
+      {s.resumeUrl && <li><a href={s.resumeUrl}>Résumé (PDF)</a></li>}
+    </ul>
+  </main>
 </Layout>
+
+<style>
+  h1 { font-size: clamp(2.25rem, 6vw, 3.5rem); line-height: 1.1; margin: 0 0 0.5rem; }
+  .headline { font-size: 1.25rem; color: var(--muted); margin: 0 0 1.5rem; }
+  .links { display: flex; gap: 1.25rem; list-style: none; padding: 0; margin-top: 2rem; }
+</style>
