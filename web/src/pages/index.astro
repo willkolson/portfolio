@@ -1,8 +1,12 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { getSiteSettings } from '../lib/sanity';
+import CaseStudyCard from '../components/CaseStudyCard.astro';
+import { getCaseStudyCards, getSiteSettings } from '../lib/sanity';
 
-const s = await getSiteSettings();
+const [s, caseStudies] = await Promise.all([getSiteSettings(), getCaseStudyCards()]);
+// Newest three until something is marked "Feature on homepage" in the Studio
+const marked = caseStudies.filter((c) => c.featured);
+const featured = marked.length > 0 ? marked : caseStudies.slice(0, 3);
 const name = s.name ?? 'Your name';
 const headline = s.headline ?? 'Add a headline in Sanity → Site settings';
 
@@ -61,6 +65,13 @@ const jsonLd = {
       {s.email && <li><a href={`mailto:${s.email}`}>Email</a></li>}
       {s.resumeUrl && <li><a href={s.resumeUrl}>Résumé (PDF)</a></li>}
     </ul>
+    {caseStudies.length > 0 && (
+      <section class="work">
+        <h2>Selected work</h2>
+        {featured.map((study) => <CaseStudyCard study={study} />)}
+        <p><a href="/work/">See all case studies</a></p>
+      </section>
+    )}
   </main>
 </Layout>
 
@@ -68,4 +79,5 @@ const jsonLd = {
   h1 { font-size: clamp(2.25rem, 6vw, 3.5rem); line-height: 1.1; margin: 0 0 0.5rem; }
   .headline { font-size: 1.25rem; color: var(--muted); margin: 0 0 1.5rem; }
   .links { display: flex; gap: 1.25rem; list-style: none; padding: 0; margin-top: 2rem; }
+  .work { margin-top: 4rem; }
 </style>
