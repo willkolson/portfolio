@@ -1,0 +1,110 @@
+---
+import PortableText from '../../components/PortableText.astro';
+import Layout from '../../layouts/Layout.astro';
+import { imageAttrs } from '../../lib/image';
+import { getCaseStudies, getSiteSettings, type CaseStudy } from '../../lib/sanity';
+
+export async function getStaticPaths() {
+  const [studies, settings] = await Promise.all([getCaseStudies(), getSiteSettings()]);
+  return studies.map((study) => ({
+    params: { slug: study.slug },
+    props: { study, authorName: settings.name },
+  }));
+}
+
+interface Props {
+  study: CaseStudy;
+  authorName?: string;
+}
+
+const { study, authorName } = Astro.props;
+const skills = (study.skills ?? []).filter(Boolean);
+const results = study.results ?? [];
+const title = study.seo?.metaTitle ?? (authorName ? `${study.title} | ${authorName}` : study.title);
+const description = study.seo?.metaDescription ?? study.summary;
+const image = study.seo?.ogImage ?? study.coverImage?.url;
+// Dates from Sanity have no time, so format in UTC to avoid showing the day before
+const date =
+  study.date &&
+  new Date(study.date).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+const siteUrl = Astro.site!.href;
+const pageUrl = new URL(`/work/${study.slug}/`, siteUrl).href;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CreativeWork',
+      '@id': `${pageUrl}#casestudy`,
+      url: pageUrl,
+      name: study.title,
+      description,
+      image,
+      dateCreated: study.date ?? undefined,
+      dateModified: study.updatedAt,
+      author: { '@type': 'Person', '@id': `${siteUrl}#person`, name: authorName, url: siteUrl },
+      isPartOf: { '@id': `${siteUrl}#website` },
+      ...(skills.length > 0 && { keywords: skills.join(', ') }),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+        { '@type': 'ListItem', position: 2, name: 'Case studies', item: new URL('/work/', siteUrl).href },
+        { '@type': 'ListItem', position: 3, name: study.title, item: pageUrl },
+      ],
+    },
+  ],
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  image={image}
+  noIndex={study.seo?.noIndex}
+  type="article"
+  jsonLd={jsonLd}
+>
+  <main>
+    <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/work/">Case studies</a></nav>
+    <article>
+      <h1>{study.title}</h1>
+      <p class="meta">{[study.company, study.role, date].filter(Boolean).join(' · ')}</p>
+      {study.summary && <p class="summary">{study.summary}</p>}
+      {study.coverImage && <img class="cover" {...imageAttrs(study.coverImage)} fetchpriority="high" />}
+      {results.length > 0 && (
+        <section>
+          <h2>Results</h2>
+          <ul class="metrics">
+            {results.map((m) => (
+              <li>
+                <strong>{m.value}</strong>
+                <span>{m.label}</span>
+                {m.context && <small>{m.context}</small>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {study.problem && <section><h2>The problem</h2><p class="text">{study.problem}</p></section>}
+      {study.hypothesis && <section><h2>The approach</h2><p class="text">{study.hypothesis}</p></section>}
+      {study.body && study.body.length > 0 && <PortableText value={study.body} />}
+      {skills.length > 0 && <section><h2>Skills used</h2><p>{skills.join(', ')}</p></section>}
+    </article>
+  </main>
+</Layout>
+
+<style>
+  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: 1.5rem 0 0.5rem; }
+  .meta { color: var(--muted); margin: 0; }
+  .summary { font-size: 1.25rem; }
+  .cover { display: block; width: 100%; height: auto; margin: 2rem 0; }
+  /* Keep the line breaks typed in the Studio's plain-text fields */
+  .text { white-space: pre-line; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+  .metrics li { border: 1px solid #ddd; border-radius: 0.5rem; padding: 1rem; }
+  .metrics strong { display: block; font-size: 1.75rem; line-height: 1.2; }
+  .metrics span, .metrics small { display: block; }
+  .metrics small { color: var(--muted); }
+</style>

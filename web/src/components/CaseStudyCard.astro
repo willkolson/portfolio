@@ -1,0 +1,25 @@
+---
+import type { CaseStudyCard } from '../lib/sanity';
+
+interface Props {
+  study: CaseStudyCard;
+  /** Heading level, so the card fits the page's outline */
+  as?: 'h2' | 'h3';
+}
+
+const { study, as: Heading = 'h3' } = Astro.props;
+---
+
+<article>
+  {study.company && <p class="company">{study.company}</p>}
+  <Heading class="title"><a href={`/work/${study.slug}/`}>{study.title}</a></Heading>
+  {study.summary && <p>{study.summary}</p>}
+  {study.topResult && <p><strong>{study.topResult.value}</strong> {study.topResult.label}</p>}
+</article>
+
+<style>
+  article { padding: 1.5rem 0; border-top: 1px solid #ddd; }
+  .company { color: var(--muted); font-size: 0.9rem; margin: 0; }
+  .title { margin: 0.25rem 0 0.5rem; font-size: 1.35rem; line-height: 1.3; }
+  p { margin: 0.5rem 0 0; }
+</style>

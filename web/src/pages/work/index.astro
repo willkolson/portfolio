@@ -1,0 +1,39 @@
+---
+import CaseStudyCard from '../../components/CaseStudyCard.astro';
+import Layout from '../../layouts/Layout.astro';
+import { getCaseStudyCards, getSiteSettings } from '../../lib/sanity';
+
+const [settings, studies] = await Promise.all([getSiteSettings(), getCaseStudyCards()]);
+const title = settings.name ? `Case Studies | ${settings.name}` : 'Case Studies';
+const description = `Case studies${settings.name ? ` by ${settings.name}` : ''}: the problem, the approach and the results.`;
+const siteUrl = Astro.site!.href;
+const pageUrl = new URL('/work/', siteUrl).href;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  '@id': `${pageUrl}#collection`,
+  url: pageUrl,
+  name: title,
+  isPartOf: { '@id': `${siteUrl}#website` },
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: studies.map((study, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: study.title,
+      url: new URL(`/work/${study.slug}/`, siteUrl).href,
+    })),
+  },
+};
+---
+
+<!-- An empty listing stays out of search until the first case study is published -->
+<Layout title={title} description={description} noIndex={studies.length === 0} jsonLd={jsonLd}>
+  <main>
+    <nav aria-label="Breadcrumb"><a href="/">Home</a></nav>
+    <h1>Case studies</h1>
+    {studies.length === 0 && <p>Case studies are coming soon.</p>}
+    {studies.map((study) => <CaseStudyCard study={study} as="h2" />)}
+  </main>
+</Layout>
